@@ -52,7 +52,7 @@ README_FORBIDDEN = ["Follow-ups and cancellations"]
 
 def parse(path):
     """Returns (frontmatter dict, body) for a markdown file with simple `key: value` frontmatter."""
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         return {}, text
     head, _, body = text[4:].partition("\n---\n")
@@ -69,7 +69,7 @@ def skills():
 
 
 def methods(skill):
-    return {p.stem: p.read_text() for p in sorted((PLUGIN / "skills" / skill / "references").glob("*.md"))}
+    return {p.stem: p.read_text(encoding="utf-8") for p in sorted((PLUGIN / "skills" / skill / "references").glob("*.md"))}
 
 
 def check_inventory():
@@ -121,7 +121,7 @@ def check_read_only():
     """Only using-violet names the write tool, so every write goes through its approval steps."""
     errors = []
     for path in sorted(PLUGIN.glob("skills/**/*.md")):
-        if path.parent.name != "using-violet" and "execute_violet_action" in path.read_text():
+        if path.parent.name != "using-violet" and "execute_violet_action" in path.read_text(encoding="utf-8"):
             errors.append(f"{path.relative_to(PLUGIN)}: mentions execute_violet_action")
     return errors
 
@@ -129,7 +129,7 @@ def check_read_only():
 def check_portable():
     errors = []
     for path in sorted(PLUGIN.rglob("*.md")):
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         errors += [f"{path.relative_to(PLUGIN)}: contains {p!r}" for p in FORBIDDEN if p in text]
     return errors
 
@@ -144,7 +144,7 @@ def check_content():
         errors += [f"{name}: missing {p!r}" for p in phrases if p not in bodies.get(name, "")]
     for name, phrases in SKILL_FORBIDDEN.items():
         errors += [f"{name}: must not contain {p!r}" for p in phrases if p in bodies.get(name, "")]
-    readme = (PLUGIN / "README.md").read_text()
+    readme = (PLUGIN / "README.md").read_text(encoding="utf-8")
     errors += [f"README: must not contain {p!r}" for p in README_FORBIDDEN if p in readme]
     return errors
 
@@ -153,22 +153,22 @@ def check_contract():
     contract = PLUGIN / "skills" / "using-violet" / "SKILL.md"
     if not contract.exists():
         return ["using-violet/SKILL.md missing"]
-    text = contract.read_text()
+    text = contract.read_text(encoding="utf-8")
     return [f"using-violet: missing {p!r}" for p in CONTRACT_PHRASES if p not in text]
 
 
 def check_manifest():
     errors = []
-    plugin = json.loads((PLUGIN / ".cursor-plugin" / "plugin.json").read_text())
+    plugin = json.loads((PLUGIN / ".cursor-plugin" / "plugin.json").read_text(encoding="utf-8"))
     if plugin.get("version") != "0.3.0":
         errors.append(f"plugin.json version {plugin.get('version')!r}")
     if not (PLUGIN / plugin.get("logo", "")).is_file():
         errors.append(f"plugin.json logo {plugin.get('logo')!r} not found")
     # One server only: a plugin with several cannot share its login with a Bot.
-    servers = json.loads((PLUGIN / "mcp.json").read_text())["mcpServers"]
+    servers = json.loads((PLUGIN / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]
     if servers != {"violet": {"url": "https://violet.iconnections.io/mcp"}}:
         errors.append(f"mcp.json servers {servers!r}")
-    market = json.loads((ROOT / ".cursor-plugin" / "marketplace.json").read_text())
+    market = json.loads((ROOT / ".cursor-plugin" / "marketplace.json").read_text(encoding="utf-8"))
     if market.get("name") != "iconnections":
         errors.append(f"marketplace name {market.get('name')!r}")
     for entry in market.get("plugins", []):
