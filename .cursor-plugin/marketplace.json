@@ -1,0 +1,16 @@
+{
+  "name": "iconnections",
+  "owner": {
+    "name": "iConnections"
+  },
+  "metadata": {
+    "description": "iConnections plugins for Grok Bot."
+  },
+  "plugins": [
+    {
+      "name": "violet",
+      "source": "plugins/violet",
+      "description": "Violet, the iConnections assistant, for capital introduction: find, reach, prepare for and track the right allocators or funds, at events and year-round, combined with your own CRM and files."
+    }
+  ]
+}
