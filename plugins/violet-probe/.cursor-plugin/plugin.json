@@ -1,0 +1,7 @@
+{
+  "name": "violet-probe",
+  "displayName": "Violet probe",
+  "version": "0.0.1",
+  "description": "Throwaway plugin that reports which plugin components a Bot loads.",
+  "author": { "name": "iConnections" }
+}

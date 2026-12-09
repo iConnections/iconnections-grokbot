@@ -1,0 +1,10 @@
+{
+  "name": "violet",
+  "displayName": "Violet from iConnections",
+  "version": "0.3.0",
+  "description": "Violet, the iConnections assistant, for capital introduction: find, reach, prepare for and track the right allocators or funds, at events and year-round, combined with your own CRM and files.",
+  "author": { "name": "iConnections" },
+  "homepage": "https://iconnections.io/",
+  "logo": "assets/logo.png",
+  "keywords": ["violet", "iconnections", "capital-introduction", "allocators", "fund-managers", "events"]
+}
