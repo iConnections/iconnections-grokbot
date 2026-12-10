@@ -46,7 +46,7 @@ Finds funds that fit your mandates, grades incoming requests, prepares diligence
 
 - **Bot spec:** [`bots/violet-for-allocators/bot.md`](bots/violet-for-allocators/bot.md)
 - **Getting-started skill:** `violet-allocator-getting-started`
-- **Template link:** <!-- TEMPLATE_LINK: Violet for allocators — replace with approved template URL -->
+- **Template link:** *(pending approval)*<!-- TEMPLATE_LINK: Violet for allocators — replace with approved template URL -->
 
 ### Violet for fund managers
 
@@ -54,7 +54,7 @@ Finds allocators who fit your funds, plans event and roadshow outreach, prepares
 
 - **Bot spec:** [`bots/violet-for-fund-managers/bot.md`](bots/violet-for-fund-managers/bot.md)
 - **Getting-started skill:** `violet-fund-manager-getting-started`
-- **Template link:** <!-- TEMPLATE_LINK: Violet for fund managers — replace with approved template URL -->
+- **Template link:** *(pending approval)*<!-- TEMPLATE_LINK: Violet for fund managers — replace with approved template URL -->
 
 ## Adding or updating a plugin
 
@@ -79,7 +79,7 @@ Finds allocators who fit your funds, plans event and roadshow outreach, prepares
 
 ## Running checks
 
-Before opening a PR, run the validation script to check plugin structure, skill frontmatter, MCP server configuration, and content rules:
+Before opening a PR, run the validation script. It checks the Violet plugin's structure, skill frontmatter, MCP server configuration, and content rules. For other plugins, it only verifies that their marketplace entry points to a valid `plugin.json`.
 
 ```bash
 python3 scripts/check_plugin.py

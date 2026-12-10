@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "violet"
+MARKETPLACE_NAME = "iconnections"
 
 SKILL_METHODS = {
     "using-violet": [],
@@ -166,11 +167,14 @@ def is_valid_mcp_server(name, config):
         if not isinstance(url, str):
             errors.append(f"mcpServers[{name!r}]: 'url' is not a string")
         else:
-            parsed = urlparse(url)
-            if parsed.scheme not in ("http", "https"):
-                errors.append(f"mcpServers[{name!r}]: url scheme must be http or https")
-            if not parsed.netloc:
-                errors.append(f"mcpServers[{name!r}]: url missing host")
+            try:
+                parsed = urlparse(url)
+                if parsed.scheme not in ("http", "https"):
+                    errors.append(f"mcpServers[{name!r}]: url scheme must be http or https")
+                if not parsed.hostname:
+                    errors.append(f"mcpServers[{name!r}]: url missing host")
+            except ValueError:
+                errors.append(f"mcpServers[{name!r}]: url is malformed")
     return errors
 
 
@@ -185,6 +189,8 @@ def check_manifest():
     
     if not plugin_version:
         errors.append("plugin.json: missing version")
+    elif not isinstance(plugin_version, str):
+        errors.append(f"plugin.json: version {plugin_version!r} is not a string")
     elif not re.match(r"^\d+\.\d+\.\d+$", plugin_version):
         errors.append(f"plugin.json: version {plugin_version!r} is not semver (x.y.z)")
     
@@ -216,8 +222,8 @@ def check_manifest():
         errors.append("marketplace.json missing")
     else:
         market = json.loads(market_path.read_text(encoding="utf-8"))
-        if not market.get("name"):
-            errors.append("marketplace.json: missing name")
+        if market.get("name") != MARKETPLACE_NAME:
+            errors.append(f"marketplace.json: name {market.get('name')!r}, expected {MARKETPLACE_NAME!r}")
         
         plugins_list = market.get("plugins", [])
         if not plugins_list:
