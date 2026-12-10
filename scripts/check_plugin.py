@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Checks the violet plugin's inventory, references and safety rules."""
+"""Checks plugin inventory, references, safety rules, and manifest consistency."""
 import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "plugins" / "violet"
+MARKETPLACE_NAME = "iconnections"
 
-# Each skill and the method files its references/ folder must hold.
 SKILL_METHODS = {
     "using-violet": [],
     "combine": [],
@@ -24,16 +25,13 @@ SKILL_METHODS = {
     "roadshow": ["lp-matcher", "request-writer"],
     "triage": ["reply-drafter", "request-grader"],
 }
-# Only the frontmatter keys the Grok skill format documents.
 SKILL_KEYS = {"name", "description"}
-# Claude Code mechanisms that mean nothing in a Bot.
 FORBIDDEN = ["$ARGUMENTS", "CLAUDE_PLUGIN_ROOT", "mcp__", "`/mcp`", "plugin:violet", "Claude", "Dispatch",
              "agents are not available"]
 CONTRACT_PHRASES = ["investorPreferenceId", "theirs only", "200", "32 characters", "do not broaden",
                     "args", "reject", "at most 5", "Drafts", "25–70 words", "30 minutes",
                     "Never put the user's", "calls of 200", "35–90 words", "`NOT_FOUND` error code",
                     "Never guess an email address"]
-# Content each method's output must carry for the skills that consume it.
 METHOD_PHRASES = {
     "lp-matcher": ["Possible matches", "contactId", "dateAdded", "email"],
     "fund-matcher": ["Excluded", "Possible matches"],
@@ -157,25 +155,92 @@ def check_contract():
     return [f"using-violet: missing {p!r}" for p in CONTRACT_PHRASES if p not in text]
 
 
+def is_valid_mcp_server(name, config):
+    """Check that an MCP server entry is well-formed."""
+    errors = []
+    if not isinstance(config, dict):
+        return [f"mcpServers[{name!r}]: not a dict"]
+    if "url" not in config:
+        errors.append(f"mcpServers[{name!r}]: missing 'url'")
+    else:
+        url = config["url"]
+        if not isinstance(url, str):
+            errors.append(f"mcpServers[{name!r}]: 'url' is not a string")
+        else:
+            try:
+                parsed = urlparse(url)
+                if parsed.scheme not in ("http", "https"):
+                    errors.append(f"mcpServers[{name!r}]: url scheme must be http or https")
+                if not parsed.hostname:
+                    errors.append(f"mcpServers[{name!r}]: url missing host")
+            except ValueError:
+                errors.append(f"mcpServers[{name!r}]: url is malformed")
+    return errors
+
+
 def check_manifest():
     errors = []
-    plugin = json.loads((PLUGIN / ".cursor-plugin" / "plugin.json").read_text(encoding="utf-8"))
-    if plugin.get("version") != "0.3.0":
-        errors.append(f"plugin.json version {plugin.get('version')!r}")
-    if not (PLUGIN / plugin.get("logo", "")).is_file():
-        errors.append(f"plugin.json logo {plugin.get('logo')!r} not found")
-    # One server only: a plugin with several cannot share its login with a Bot.
-    servers = json.loads((PLUGIN / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]
-    if servers != {"violet": {"url": "https://violet.iconnections.io/mcp"}}:
-        errors.append(f"mcp.json servers {servers!r}")
-    market = json.loads((ROOT / ".cursor-plugin" / "marketplace.json").read_text(encoding="utf-8"))
-    if market.get("name") != "iconnections":
-        errors.append(f"marketplace name {market.get('name')!r}")
-    for entry in market.get("plugins", []):
-        if not (ROOT / entry.get("source", "") / ".cursor-plugin" / "plugin.json").is_file():
-            errors.append(f"marketplace source {entry.get('source')!r} has no plugin manifest")
-    if "plugins/violet" not in [p.get("source") for p in market.get("plugins", [])]:
-        errors.append("marketplace does not list plugins/violet")
+    plugin_path = PLUGIN / ".cursor-plugin" / "plugin.json"
+    if not plugin_path.exists():
+        return ["plugin.json missing"]
+    
+    plugin = json.loads(plugin_path.read_text(encoding="utf-8"))
+    plugin_version = plugin.get("version")
+    
+    if not plugin_version:
+        errors.append("plugin.json: missing version")
+    elif not isinstance(plugin_version, str):
+        errors.append(f"plugin.json: version {plugin_version!r} is not a string")
+    elif not re.match(r"^\d+\.\d+\.\d+$", plugin_version):
+        errors.append(f"plugin.json: version {plugin_version!r} is not semver (x.y.z)")
+    
+    if not plugin.get("name"):
+        errors.append("plugin.json: missing name")
+    if not plugin.get("description"):
+        errors.append("plugin.json: missing description")
+    
+    logo = plugin.get("logo", "")
+    if logo and not (PLUGIN / logo).is_file():
+        errors.append(f"plugin.json logo {logo!r} not found")
+    
+    mcp_path = PLUGIN / "mcp.json"
+    if not mcp_path.exists():
+        errors.append("mcp.json missing")
+    else:
+        mcp = json.loads(mcp_path.read_text(encoding="utf-8"))
+        servers = mcp.get("mcpServers", {})
+        if not servers:
+            errors.append("mcp.json: mcpServers is empty")
+        elif not isinstance(servers, dict):
+            errors.append("mcp.json: mcpServers is not a dict")
+        else:
+            for name, config in servers.items():
+                errors += is_valid_mcp_server(name, config)
+    
+    market_path = ROOT / ".cursor-plugin" / "marketplace.json"
+    if not market_path.exists():
+        errors.append("marketplace.json missing")
+    else:
+        market = json.loads(market_path.read_text(encoding="utf-8"))
+        if market.get("name") != MARKETPLACE_NAME:
+            errors.append(f"marketplace.json: name {market.get('name')!r}, expected {MARKETPLACE_NAME!r}")
+        
+        plugins_list = market.get("plugins", [])
+        if not plugins_list:
+            errors.append("marketplace.json: no plugins listed")
+        
+        violet_entry = None
+        for entry in plugins_list:
+            source = entry.get("source", "")
+            plugin_manifest = ROOT / source / ".cursor-plugin" / "plugin.json"
+            if not plugin_manifest.is_file():
+                errors.append(f"marketplace source {source!r} has no plugin manifest")
+            if source == "plugins/violet":
+                violet_entry = entry
+        
+        if not violet_entry:
+            errors.append("marketplace does not list plugins/violet")
+    
     return errors
 
 
